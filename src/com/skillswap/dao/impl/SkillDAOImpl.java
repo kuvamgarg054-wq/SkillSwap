@@ -14,6 +14,7 @@ import com.skillswap.model.Skill;
 import com.skillswap.model.SkillLevel;
 import com.skillswap.model.SkillType;
 import com.skillswap.model.StudentSkill;
+import com.skillswap.model.VerificationStatus;
 import com.skillswap.util.DBConnectionManager;
 
 /**
@@ -158,7 +159,7 @@ public class SkillDAOImpl implements SkillDAO {
     public List<StudentSkill> findSkillsByStudentId(int studentId, SkillType skillType) {
         List<StudentSkill> list = new ArrayList<>();
         StringBuilder sql = new StringBuilder(
-                "SELECT ss.id, ss.student_id, ss.skill_type, ss.skill_level, ss.years_experience, " +
+                "SELECT ss.id, ss.student_id, ss.skill_type, ss.skill_level, ss.years_experience, ss.verification_status, " +
                 "s.skill_id, s.skill_name, s.category, s.description " +
                 "FROM student_skills ss INNER JOIN skills s ON ss.skill_id = s.skill_id " +
                 "WHERE ss.student_id = ? "
@@ -192,6 +193,7 @@ public class SkillDAOImpl implements SkillDAO {
                             SkillLevel.valueOf(rs.getString("skill_level")),
                             rs.getDouble("years_experience")
                     );
+                    ss.setVerificationStatus(VerificationStatus.fromString(rs.getString("verification_status")));
                     list.add(ss);
                 }
             }

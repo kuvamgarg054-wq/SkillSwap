@@ -18,6 +18,11 @@ public class SkillMatchResult implements Comparable<SkillMatchResult> {
     private List<String> complementarySkillsTheyTeach; // Skills they teach that you want to learn
     private List<String> complementarySkillsYouTeach;   // Skills you teach that they want to learn
     private boolean isMutualSwap;                      // True if 2-way bilateral swap possible
+    private double compatibilityPercentage;            // 0% to 100% compatibility score
+    private double trustScore;                         // Peer's reliability & trust score (0-100)
+    private String trustBadge;                         // Peer's trust badge
+    private int availabilityOverlapCount;              // Number of overlapping availability slots
+    private String compatibilityBreakdown;             // Human-readable breakdown of score factors
 
     public SkillMatchResult(Student matchedStudent) {
         this.matchedStudent = matchedStudent;
@@ -53,6 +58,46 @@ public class SkillMatchResult implements Comparable<SkillMatchResult> {
 
     public void setMutualSwap(boolean mutualSwap) {
         isMutualSwap = mutualSwap;
+    }
+
+    public double getCompatibilityPercentage() {
+        return compatibilityPercentage;
+    }
+
+    public void setCompatibilityPercentage(double compatibilityPercentage) {
+        this.compatibilityPercentage = compatibilityPercentage;
+    }
+
+    public double getTrustScore() {
+        return trustScore;
+    }
+
+    public void setTrustScore(double trustScore) {
+        this.trustScore = trustScore;
+    }
+
+    public String getTrustBadge() {
+        return trustBadge != null ? trustBadge : "Rising Peer";
+    }
+
+    public void setTrustBadge(String trustBadge) {
+        this.trustBadge = trustBadge;
+    }
+
+    public int getAvailabilityOverlapCount() {
+        return availabilityOverlapCount;
+    }
+
+    public void setAvailabilityOverlapCount(int availabilityOverlapCount) {
+        this.availabilityOverlapCount = availabilityOverlapCount;
+    }
+
+    public String getCompatibilityBreakdown() {
+        return compatibilityBreakdown != null ? compatibilityBreakdown : "";
+    }
+
+    public void setCompatibilityBreakdown(String compatibilityBreakdown) {
+        this.compatibilityBreakdown = compatibilityBreakdown;
     }
 
     /**

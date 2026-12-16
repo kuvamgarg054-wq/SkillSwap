@@ -15,6 +15,8 @@ public class StudentSkill {
     private SkillType skillType;
     private SkillLevel skillLevel;
     private double yearsExperience;
+    private VerificationStatus verificationStatus = VerificationStatus.PENDING;
+    private String studentName; // Optional display helper for admin review
 
     public StudentSkill() {}
 
@@ -73,6 +75,22 @@ public class StudentSkill {
 
     public void setYearsExperience(double yearsExperience) {
         this.yearsExperience = yearsExperience;
+    }
+
+    public VerificationStatus getVerificationStatus() {
+        return verificationStatus != null ? verificationStatus : VerificationStatus.PENDING;
+    }
+
+    public void setVerificationStatus(VerificationStatus verificationStatus) {
+        this.verificationStatus = verificationStatus != null ? verificationStatus : VerificationStatus.PENDING;
+    }
+
+    public String getStudentName() {
+        return studentName;
+    }
+
+    public void setStudentName(String studentName) {
+        this.studentName = studentName;
     }
 
     @Override

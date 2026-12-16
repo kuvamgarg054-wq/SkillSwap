@@ -73,25 +73,32 @@ public class SearchAndMatchMenu {
 
         ConsoleFormatter.printSuccess("Found " + matches.size() + " potential skill exchange matches!");
 
-        // Table presentation of top matches
-        String[] headers = {"Student Name", "Department", "Sem", "Match Score", "Mutual Swap?", "They Teach (You Need)", "You Teach (They Need)"};
+        // Table presentation of top matches with compatibility percentage & trust score
+        String[] headers = {"Student Name", "Dept", "Compat %", "Trust Score", "Avail Overlap", "Mutual?", "They Teach (You Need)", "You Teach (They Need)"};
         List<String[]> rows = new ArrayList<>();
         for (SkillMatchResult r : matches) {
             Student s = r.getMatchedStudent();
             rows.add(new String[]{
                     s.getFullName(),
                     s.getDepartment(),
-                    String.valueOf(s.getSemester()),
-                    String.format("%.1f", r.getMatchScore()),
-                    r.isMutualSwap() ? "★ YES (2-Way)" : "No (1-Way)",
+                    String.format("%.1f%%", r.getCompatibilityPercentage()),
+                    String.format("%.1f%% (%s)", r.getTrustScore(), r.getTrustBadge()),
+                    r.getAvailabilityOverlapCount() + " slot(s)",
+                    r.isMutualSwap() ? "★ YES" : "No",
                     String.join(", ", r.getComplementarySkillsTheyTeach()),
                     String.join(", ", r.getComplementarySkillsYouTeach())
             });
         }
         ConsoleFormatter.printTable(headers, rows);
 
+        System.out.println("\n--- Compatibility Breakdown ---");
+        for (SkillMatchResult r : matches) {
+            System.out.printf("• %-18s : %.1f%% -> %s%n",
+                    r.getMatchedStudent().getFullName(), r.getCompatibilityPercentage(), r.getCompatibilityBreakdown());
+        }
+
         // Grouping breakdown by score tiers
-        System.out.println("\n--- Score Tier Breakdown (TreeMap Analysis) ---");
+        System.out.println("\n--- Compatibility Tier Breakdown (TreeMap Analysis) ---");
         Map<String, List<SkillMatchResult>> tiers = matchingService.groupMatchesByScoreTier(matches);
         for (Map.Entry<String, List<SkillMatchResult>> entry : tiers.entrySet()) {
             System.out.printf("• %s: %d candidate(s)%n", entry.getKey(), entry.getValue().size());
