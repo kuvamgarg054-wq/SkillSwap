@@ -12,12 +12,16 @@ import com.skillswap.dao.LearningRequestDAO;
 import com.skillswap.dao.StudySessionDAO;
 import com.skillswap.dao.impl.LearningRequestDAOImpl;
 import com.skillswap.dao.impl.StudySessionDAOImpl;
+import com.skillswap.exception.AvailabilityConflictException;
+import com.skillswap.exception.InsufficientCreditsException;
 import com.skillswap.exception.SessionSchedulingException;
 import com.skillswap.exception.ValidationException;
 import com.skillswap.model.LearningRequest;
+import com.skillswap.model.NotificationType;
 import com.skillswap.model.RequestStatus;
 import com.skillswap.model.SessionStatus;
 import com.skillswap.model.StudySession;
+import com.skillswap.util.ConsoleFormatter;
 import com.skillswap.util.ValidationUtil;
 
 /**
@@ -34,15 +38,24 @@ public class StudySessionService {
 
     private final StudySessionDAO sessionDAO;
     private final LearningRequestDAO requestDAO;
+    private final AvailabilityService availabilityService;
+    private final TimeBankService timeBankService;
+    private final NotificationService notificationService;
 
     public StudySessionService() {
         this.sessionDAO = new StudySessionDAOImpl();
         this.requestDAO = new LearningRequestDAOImpl();
+        this.availabilityService = new AvailabilityService();
+        this.timeBankService = new TimeBankService();
+        this.notificationService = new NotificationService();
     }
 
     public StudySessionService(StudySessionDAO sessionDAO, LearningRequestDAO requestDAO) {
         this.sessionDAO = sessionDAO;
         this.requestDAO = requestDAO;
+        this.availabilityService = new AvailabilityService();
+        this.timeBankService = new TimeBankService();
+        this.notificationService = new NotificationService();
     }
 
     /**
@@ -78,6 +91,14 @@ public class StudySessionService {
         int teacherId = req.getReceiverStudentId();
         int learnerId = req.getSenderStudentId();
 
+        // Check scheduling conflicts for both participants
+        try {
+            availabilityService.checkSessionConflict(teacherId, scheduledTime, durationMinutes);
+            availabilityService.checkSessionConflict(learnerId, scheduledTime, durationMinutes);
+        } catch (AvailabilityConflictException e) {
+            throw new SessionSchedulingException(e.getMessage());
+        }
+
         StudySession session = new StudySession(
                 0,
                 requestId,
@@ -97,6 +118,13 @@ public class StudySessionService {
         int sessionId = sessionDAO.createSession(session);
         session.setSessionId(sessionId);
 
+        notificationService.sendNotification(teacherId, NotificationType.SESSION_SCHEDULED,
+                "Study Session Scheduled",
+                "Session #" + sessionId + " for '" + req.getSkillName() + "' scheduled at " + scheduledTime);
+        notificationService.sendNotification(learnerId, NotificationType.SESSION_SCHEDULED,
+                "Study Session Scheduled",
+                "Session #" + sessionId + " for '" + req.getSkillName() + "' scheduled at " + scheduledTime);
+
         return session;
     }
 
@@ -113,6 +141,13 @@ public class StudySessionService {
         }
         ValidationUtil.requireNonEmpty(locationOrLink, "Meeting Location or Link");
 
+        try {
+            availabilityService.checkSessionConflict(teacherId, scheduledTime, durationMinutes);
+            availabilityService.checkSessionConflict(learnerId, scheduledTime, durationMinutes);
+        } catch (AvailabilityConflictException e) {
+            throw new SessionSchedulingException(e.getMessage());
+        }
+
         StudySession session = new StudySession();
         session.setTeacherStudentId(teacherId);
         session.setLearnerStudentId(learnerId);
@@ -125,11 +160,16 @@ public class StudySessionService {
 
         int sessionId = sessionDAO.createSession(session);
         session.setSessionId(sessionId);
+
+        notificationService.sendNotification(learnerId, NotificationType.SESSION_SCHEDULED,
+                "New Direct Study Session",
+                "Session #" + sessionId + " scheduled at " + scheduledTime + " (" + locationOrLink + ").");
+
         return session;
     }
 
     /**
-     * Marks a scheduled session as COMPLETED.
+     * Marks a scheduled session as COMPLETED and processes Time-Banking credits.
      */
     public boolean completeSession(int sessionId, int studentId, String completionNotes)
             throws SessionSchedulingException {
@@ -139,7 +179,21 @@ public class StudySessionService {
             throw new SessionSchedulingException("Only SCHEDULED sessions can be marked COMPLETED. Current status: " + session.getStatus());
         }
 
-        return sessionDAO.updateStatus(sessionId, SessionStatus.COMPLETED, completionNotes);
+        boolean completed = sessionDAO.updateStatus(sessionId, SessionStatus.COMPLETED, completionNotes);
+        if (completed) {
+            try {
+                timeBankService.processSessionCredits(
+                        session.getTeacherStudentId(),
+                        session.getLearnerStudentId(),
+                        sessionId,
+                        session.getDurationMinutes(),
+                        session.getSkillName()
+                );
+            } catch (InsufficientCreditsException | ValidationException e) {
+                ConsoleFormatter.printInfo("Time Bank Note: " + e.getMessage());
+            }
+        }
+        return completed;
     }
 
     /**

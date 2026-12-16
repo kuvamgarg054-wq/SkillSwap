@@ -11,6 +11,7 @@ import com.skillswap.dao.impl.SkillDAOImpl;
 import com.skillswap.exception.RequestException;
 import com.skillswap.exception.ValidationException;
 import com.skillswap.model.LearningRequest;
+import com.skillswap.model.NotificationType;
 import com.skillswap.model.RequestStatus;
 import com.skillswap.model.Skill;
 import com.skillswap.util.ValidationUtil;
@@ -26,15 +27,18 @@ public class LearningRequestService {
 
     private final LearningRequestDAO requestDAO;
     private final SkillDAO skillDAO;
+    private final NotificationService notificationService;
 
     public LearningRequestService() {
         this.requestDAO = new LearningRequestDAOImpl();
         this.skillDAO = new SkillDAOImpl();
+        this.notificationService = new NotificationService();
     }
 
     public LearningRequestService(LearningRequestDAO requestDAO, SkillDAO skillDAO) {
         this.requestDAO = requestDAO;
         this.skillDAO = skillDAO;
+        this.notificationService = new NotificationService();
     }
 
     /**
@@ -70,6 +74,10 @@ public class LearningRequestService {
         request.setRequestId(requestId);
         request.setSkillName(skillOpt.get().getSkillName());
 
+        notificationService.sendNotification(receiverId, NotificationType.REQUEST_NEW,
+                "New Learning Request",
+                "Student #" + senderId + " requested to learn '" + skillOpt.get().getSkillName() + "'.");
+
         return request;
     }
 
@@ -81,7 +89,13 @@ public class LearningRequestService {
         if (req.getStatus() != RequestStatus.PENDING) {
             throw new RequestException("Only PENDING requests can be accepted. Current status: " + req.getStatus());
         }
-        return requestDAO.updateStatus(requestId, RequestStatus.ACCEPTED);
+        boolean ok = requestDAO.updateStatus(requestId, RequestStatus.ACCEPTED);
+        if (ok) {
+            notificationService.sendNotification(req.getSenderStudentId(), NotificationType.REQUEST_ACCEPTED,
+                    "Learning Request Accepted",
+                    req.getReceiverName() + " accepted your request for '" + req.getSkillName() + "'.");
+        }
+        return ok;
     }
 
     /**
@@ -92,7 +106,13 @@ public class LearningRequestService {
         if (req.getStatus() != RequestStatus.PENDING) {
             throw new RequestException("Only PENDING requests can be rejected. Current status: " + req.getStatus());
         }
-        return requestDAO.updateStatus(requestId, RequestStatus.REJECTED);
+        boolean ok = requestDAO.updateStatus(requestId, RequestStatus.REJECTED);
+        if (ok) {
+            notificationService.sendNotification(req.getSenderStudentId(), NotificationType.REQUEST_REJECTED,
+                    "Learning Request Declined",
+                    req.getReceiverName() + " declined your request for '" + req.getSkillName() + "'.");
+        }
+        return ok;
     }
 
     /**

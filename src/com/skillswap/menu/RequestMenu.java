@@ -19,7 +19,6 @@ import com.skillswap.util.InputReader;
  * Description: Console UI for sending exchange requests, viewing inbox/outbox,
  *              and processing accepts/rejects using Collections Queue.
  */
-
 public class RequestMenu {
 
     private final AuthService authService;
